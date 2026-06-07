@@ -4,6 +4,7 @@ from sqlalchemy.orm import sessionmaker
 from fastapi import UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 import os
+from app.tee import tee
 from app.utils import extract_name
 from app.candidate import Candidate
 from app.timeline import get_candidate_timeline
@@ -90,6 +91,25 @@ def register(user: UserCreate):
         return {
             "error": str(e)
         }
+@app.post("/secure-process-resume")
+async def secure_process_resume(
+    file: UploadFile = File(...)
+):
+
+    reader = PdfReader(file.file)
+
+    text = ""
+
+    for page in reader.pages:
+        text += page.extract_text() + "\n"
+
+    text = tee.process_resume(text)
+
+    return {
+        "message":
+        "Resume processed in TEE-secured environment",
+        "status": "secure"
+    }
 
 
 @app.post("/login")
@@ -480,6 +500,8 @@ async def process_resume(
 
     for page in reader.pages:
         text += page.extract_text() + "\n"
+
+    text = tee.process_resume(text)
 
     print("\n========== RESUME TEXT ==========")
     print(text[:1500])
